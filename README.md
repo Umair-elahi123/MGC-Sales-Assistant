@@ -25,7 +25,27 @@ SQLite: `Backend/data/leads.db` (built from `leads.csv`). **No DB username/passw
 Health check: `GET /api/health`. Rebuild: `python -m Backend.sql.load_db`. Queries: `python -m Backend.sql.run_queries`.  
 `schema.sql` keeps `UNIQUE(crm_record_hash)` as the prevention rule; the loaded DB keeps historical dupes so query 2 can demonstrate them.
 
-**Vercel note:** this app is FastAPI + local SQLite + sklearn artifacts. Vercel is a poor fit for the API (use Railway/Render/Fly for the backend, or static-only frontend on Vercel). Treat `leads.db` as read-only if you bundle it.
+## Deploy (Railway)
+
+Use **Railway** for the whole app (UI + API). Vercel is a poor fit for FastAPI + sklearn + SQLite.
+
+1. Push to GitHub (already done).
+2. [railway.app](https://railway.app) → **New Project** → **Deploy from GitHub** → pick `MGC-Sales-Assistant`.
+3. Variables → add:
+   - `ANTHROPIC_API_KEY` = your key
+   - `ANTHROPIC_MODEL` = `claude-sonnet-4-5` (optional)
+4. Settings → generate a public domain (or use CLI `railway domain`).
+5. First boot trains the model and builds `leads.db`, then serves at `/`.
+
+CLI alternative (from repo root, logged into Railway):
+
+```bash
+railway login
+railway init
+railway variables set ANTHROPIC_API_KEY=sk-ant-...
+railway up
+railway domain
+```
 
 ## Architecture
 
