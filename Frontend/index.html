@@ -373,7 +373,7 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
 .ask-stage{position:relative;flex:1;min-height:0;display:flex;overflow:hidden}
 .ask-sheet{position:relative;flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
 .hist-drawer{flex:0 0 0;width:0;min-width:0;opacity:0;overflow:hidden;margin:0;border:1px solid transparent;border-radius:0;background:rgba(15,14,12,.35);transition:flex-basis .45s var(--ease),width .45s var(--ease),opacity .25s,border-color .25s,margin .45s var(--ease),border-radius .35s;display:flex;flex-direction:column}
-.ask-stage.hist-open .hist-drawer{flex-basis:228px;width:228px;opacity:1;margin:10px 0 10px 10px;border-radius:18px;border-color:rgba(255,255,255,.1);background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(18,16,13,.72));box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 16px 32px -22px rgba(0,0,0,.85)}
+.ask-stage.hist-open .hist-drawer{flex-basis:228px;width:228px;min-height:0;max-height:100%;align-self:stretch;opacity:1;margin:10px 0 10px 10px;border-radius:18px;border-color:rgba(255,255,255,.1);background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(18,16,13,.72));box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 16px 32px -22px rgba(0,0,0,.85);overflow:hidden}
 .ask-stage:not(.hist-open) .hist-drawer{pointer-events:none}
 .ask-stage.hist-open .ask-sheet{border-radius:16px 0 0 16px}
 .hist-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 12px 12px;border-bottom:1px solid var(--border)}
@@ -384,7 +384,11 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
 .hist-new:hover{border-color:rgba(205,152,98,.5);background:rgba(205,152,98,.12)}
 .hist-close{width:26px;height:26px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text-3);cursor:pointer;font-size:15px;line-height:1}
 .hist-close:hover{color:var(--text);border-color:rgba(205,152,98,.4)}
-.hist-list{flex:1;min-height:0;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin}
+.hist-list{flex:1 1 auto;min-height:0;height:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px;display:flex;flex-direction:column;gap:8px;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:rgba(205,152,98,.65) rgba(255,255,255,.06)}
+.hist-list::-webkit-scrollbar{width:8px}
+.hist-list::-webkit-scrollbar-track{background:rgba(255,255,255,.05);border-radius:99px;margin:6px 0}
+.hist-list::-webkit-scrollbar-thumb{background:linear-gradient(180deg,rgba(230,190,143,.75),rgba(205,152,98,.55));border-radius:99px;border:2px solid transparent;background-clip:padding-box}
+.hist-list::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,rgba(230,190,143,.95),rgba(205,152,98,.75));background-clip:padding-box}
 /* History cards — same glass language as Likelihood to convert */
 .hist-item{
   position:relative;isolation:isolate;overflow:hidden;
