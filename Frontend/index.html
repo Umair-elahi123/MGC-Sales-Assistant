@@ -373,10 +373,10 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
 .ask-stage{position:relative;flex:1;min-height:0;display:flex;overflow:hidden}
 .ask-sheet{position:relative;flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
 .hist-drawer{flex:0 0 0;width:0;min-width:0;opacity:0;overflow:hidden;margin:0;border:1px solid transparent;border-radius:0;background:rgba(15,14,12,.35);transition:flex-basis .45s var(--ease),width .45s var(--ease),opacity .25s,border-color .25s,margin .45s var(--ease),border-radius .35s;display:flex;flex-direction:column}
-.ask-stage.hist-open .hist-drawer{flex-basis:228px;width:228px;min-height:0;max-height:100%;align-self:stretch;opacity:1;margin:10px 0 10px 10px;border-radius:18px;border-color:rgba(255,255,255,.1);background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(18,16,13,.72));box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 16px 32px -22px rgba(0,0,0,.85);overflow:hidden}
+.ask-stage.hist-open .hist-drawer{flex:0 0 228px;width:228px;height:calc(100% - 20px);max-height:calc(100% - 20px);align-self:stretch;opacity:1;margin:10px 0 10px 10px;border-radius:18px;border-color:rgba(255,255,255,.1);background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(18,16,13,.72));box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 16px 32px -22px rgba(0,0,0,.85);overflow:hidden}
 .ask-stage:not(.hist-open) .hist-drawer{pointer-events:none}
 .ask-stage.hist-open .ask-sheet{border-radius:16px 0 0 16px}
-.hist-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 12px 12px;border-bottom:1px solid var(--border)}
+.hist-head{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 12px 12px;border-bottom:1px solid var(--border)}
 .hist-head b{display:block;font:600 11px/1.2 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--text-3)}
 .hist-head small{display:block;margin-top:3px;font-size:11px;color:var(--text-2);text-transform:none;letter-spacing:0;font-weight:500}
 .hist-head-actions{display:flex;align-items:center;gap:6px;flex:none}
@@ -384,14 +384,14 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
 .hist-new:hover{border-color:rgba(205,152,98,.5);background:rgba(205,152,98,.12)}
 .hist-close{width:26px;height:26px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text-3);cursor:pointer;font-size:15px;line-height:1}
 .hist-close:hover{color:var(--text);border-color:rgba(205,152,98,.4)}
-.hist-list{flex:1 1 auto;min-height:0;height:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px;display:flex;flex-direction:column;gap:8px;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:rgba(205,152,98,.65) rgba(255,255,255,.06)}
-.hist-list::-webkit-scrollbar{width:8px}
-.hist-list::-webkit-scrollbar-track{background:rgba(255,255,255,.05);border-radius:99px;margin:6px 0}
-.hist-list::-webkit-scrollbar-thumb{background:linear-gradient(180deg,rgba(230,190,143,.75),rgba(205,152,98,.55));border-radius:99px;border:2px solid transparent;background-clip:padding-box}
-.hist-list::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,rgba(230,190,143,.95),rgba(205,152,98,.75));background-clip:padding-box}
+.hist-list{flex:1 1 0;min-height:0;max-height:100%;overflow-y:scroll;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 8px 12px 12px;display:flex;flex-direction:column;gap:8px;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:rgba(205,152,98,.75) rgba(255,255,255,.08)}
+.hist-list::-webkit-scrollbar{width:10px}
+.hist-list::-webkit-scrollbar-track{background:rgba(255,255,255,.06);border-radius:99px;margin:4px 0}
+.hist-list::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#E6BE8F,#CD9862);border-radius:99px;border:2px solid rgba(18,16,13,.55);min-height:40px}
+.hist-list::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,#F0D2A8,#E6BE8F)}
 /* History cards — same glass language as Likelihood to convert */
 .hist-item{
-  position:relative;isolation:isolate;overflow:hidden;
+  position:relative;isolation:isolate;overflow:hidden;flex:0 0 auto;
   display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto auto;gap:6px 10px;
   padding:14px 14px 14px 16px;border-radius:18px;text-align:left;cursor:pointer;border:0;
   background:linear-gradient(160deg,rgba(255,255,255,.07) 0%,rgba(255,255,255,.02) 55%,rgba(205,152,98,.05) 100%),rgba(18,16,13,.55);
@@ -431,7 +431,7 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
 #paneAsk.collapsed .hist-btn{display:none}
 @media (prefers-reduced-motion:reduce){.hist-drawer{transition:none}}
 @media (max-width:900px){
-  .ask-stage.hist-open .hist-drawer{flex-basis:min(72vw,240px);width:min(72vw,240px)}
+  .ask-stage.hist-open .hist-drawer{flex:0 0 min(72vw,240px);width:min(72vw,240px);height:calc(100% - 20px);max-height:calc(100% - 20px)}
   .hist-tab{width:auto;height:28px;flex-direction:row;padding:0 12px;top:auto;bottom:96px;left:12px;transform:none;border-left:1px solid var(--border);border-radius:999px}
   .hist-tab-label{writing-mode:horizontal-tb;transform:none;letter-spacing:.06em}
   #paneAsk.collapsed .pane-head h2{position:static;transform:none;writing-mode:horizontal-tb}
