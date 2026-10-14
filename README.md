@@ -2,6 +2,8 @@
 
 Take-home for MGC Developments: document Q&A grounded in Aurora Heights PDFs (as markdown), SQL on messy leads, conversion scoring, one web page.
 
+**Live:** [https://mgc-sales-assistant-production.up.railway.app](https://mgc-sales-assistant-production.up.railway.app)
+
 ## Run
 
 ```bash
@@ -27,25 +29,19 @@ Health check: `GET /api/health`. Rebuild: `python -m Backend.sql.load_db`. Queri
 
 ## Deploy (Railway)
 
-Use **Railway** for the whole app (UI + API). Vercel is a poor fit for FastAPI + sklearn + SQLite.
+Hosted on Railway (UI + API): **https://mgc-sales-assistant-production.up.railway.app**
 
-1. Push to GitHub (already done).
-2. [railway.app](https://railway.app) → **New Project** → **Deploy from GitHub** → pick `MGC-Sales-Assistant`.
-3. Variables → add:
-   - `ANTHROPIC_API_KEY` = your key
-   - `ANTHROPIC_MODEL` = `claude-sonnet-4-5` (optional)
-4. Settings → generate a public domain (or use CLI `railway domain`).
-5. First boot trains the model and builds `leads.db`, then serves at `/`.
+Vercel is a poor fit for FastAPI + sklearn + SQLite — keep the whole app on Railway.
 
-CLI alternative (from repo root, logged into Railway):
+Required variable: `ANTHROPIC_API_KEY`. Optional: `ANTHROPIC_MODEL=claude-sonnet-4-5`.
 
 ```bash
 railway login
-railway init
-railway variables set ANTHROPIC_API_KEY=sk-ant-...
+railway link   # existing MGC-Sales-Assistant project
 railway up
-railway domain
 ```
+
+First boot trains the model and builds `leads.db`, then serves at `/`.
 
 ## Architecture
 
