@@ -764,8 +764,9 @@ const LEAD_OPTIONS = {
   unit_type:   ['Studio', '1-Bed', '2-Bed', '2-Bed Corner', '3-Bed Executive', '4-Bed Penthouse'],
   city:        ['Islamabad', 'Rawalpindi', 'Karachi', 'Lahore', 'Other']
 };
-const HISTORY_LIMIT = 40;
-const HISTORY_KEY = 'mgc_ask_history_v1';
+const HISTORY_LIMIT = 40;       // max exchanges kept in the live thread
+const CONV_LIMIT = 30;          // max saved conversations
+const HISTORY_KEY = 'mgc_ask_history_v2';
 
 // Three centered prompts (empty-state mid Ask panel).
 const EXAMPLES = [
@@ -895,9 +896,9 @@ const chipsBox    = document.getElementById('chips');
 const suggestBox  = document.getElementById('suggest');
 const historyList = document.getElementById('historyList');
 
-// In-memory only (no storage). Newest first: { question, data, node }
+// Conversations (newest first): { id, title, at, updatedAt, turns:[{question,data}] }
 let history = [];
-let activeQuestion = null;
+let activeConversationId = null;
 
 // Fill the composer with an example (user still presses Ask / Enter).
 function useExample(q) { questionIn.value = q; clearQuestionError(); questionIn.focus(); }
@@ -996,7 +997,7 @@ async function runAsk(question, ex) {
     if (left && !reduceMotion) await wait(left);
     clearTyping(ex.aiBody);
     renderAnswer(ex.aiBody, data);
-    addToHistory(question, data, ex.wrap);
+    appendTurn(question, data);
   } catch (err) {
     clearTyping(ex.aiBody);
     const { node, retry } = errorBlock(err.message, () => runAsk(question, ex));
@@ -1077,16 +1078,29 @@ function renderAnswer(aiBody, data) {
   aiBody.replaceChildren(...parts);
 }
 
-// Conversation history (persisted): clickable, editable, deletable, dated.
+// Conversation history (persisted): one card = one chat thread (many Q&As).
 function loadHistoryStore() {
   try {
-    const raw = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
-    return Array.isArray(raw) ? raw : [];
+    let raw = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+    if (!Array.isArray(raw) || !raw.length) {
+      // migrate old per-message store into one-turn conversations
+      const legacy = JSON.parse(localStorage.getItem('mgc_ask_history_v1') || '[]');
+      if (Array.isArray(legacy) && legacy.length) {
+        raw = legacy.map(h => ({
+          id: h.id || ('c_' + Date.now().toString(36)),
+          title: shortTitle(h.question, 5),
+          at: h.at || new Date().toISOString(),
+          updatedAt: h.at || new Date().toISOString(),
+          turns: h.question ? [{ question: h.question, data: h.data }] : []
+        })).filter(c => c.turns.length);
+      }
+    }
+    return Array.isArray(raw) ? raw.filter(c => c && Array.isArray(c.turns) && c.turns.length) : [];
   } catch { return []; }
 }
 function saveHistoryStore() {
-  const slim = history.map(({ id, question, data, at }) => ({ id, question, data, at }));
-  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(slim.slice(0, HISTORY_LIMIT))); } catch {}
+  const slim = history.map(({ id, title, at, updatedAt, turns }) => ({ id, title, at, updatedAt, turns }));
+  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(slim.slice(0, CONV_LIMIT))); } catch {}
 }
 function fmtWhen(iso) {
   try {
@@ -1098,6 +1112,9 @@ function shortTitle(q, n = 5) {
   if (!words.length) return 'Untitled';
   const cut = words.slice(0, n).join(' ');
   return words.length > n ? cut + '…' : cut;
+}
+function lastTurn(c) {
+  return c && c.turns && c.turns.length ? c.turns[c.turns.length - 1] : null;
 }
 function setHistoryOpen(open) {
   const stage = document.getElementById('askStage');
@@ -1117,7 +1134,7 @@ function toggleHistory() {
   setHistoryOpen(!stage.classList.contains('hist-open'));
 }
 function startNewConversation() {
-  activeQuestion = null;
+  activeConversationId = null;
   thread.querySelectorAll('.exchange').forEach(n => n.remove());
   emptyState.hidden = false;
   chipsBox.hidden = true;
@@ -1127,28 +1144,42 @@ function startNewConversation() {
   setHistoryOpen(false);
   questionIn.focus();
 }
-function addToHistory(question, data, node) {
-  const id = 'h_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  history = history.filter(h => h.question !== question);
-  history.unshift({ id, question, data, node, at: new Date().toISOString() });
-  history = history.slice(0, HISTORY_LIMIT);
-  activeQuestion = question;
+function appendTurn(question, data) {
+  const now = new Date().toISOString();
+  const turn = { question, data };
+  let conv = history.find(c => c.id === activeConversationId);
+  if (!conv) {
+    conv = {
+      id: 'c_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      title: shortTitle(question, 5),
+      at: now,
+      updatedAt: now,
+      turns: [turn]
+    };
+    history.unshift(conv);
+    activeConversationId = conv.id;
+  } else {
+    conv.turns.push(turn);
+    conv.updatedAt = now;
+    history = [conv, ...history.filter(c => c.id !== conv.id)];
+  }
+  history = history.slice(0, CONV_LIMIT);
   saveHistoryStore();
   renderHistory();
 }
 function deleteHistory(id) {
-  const hit = history.find(h => h.id === id);
+  const wasActive = activeConversationId === id;
   history = history.filter(h => h.id !== id);
-  if (hit && hit.node && hit.node.isConnected) hit.node.remove();
-  if (activeQuestion && hit && hit.question === activeQuestion) activeQuestion = history[0] ? history[0].question : null;
   saveHistoryStore();
-  renderHistory();
+  if (wasActive) startNewConversation();
+  else renderHistory();
 }
 function editHistory(h) {
-  const next = window.prompt('Edit question (will re-ask):', h.question);
+  const first = h.turns[0] && h.turns[0].question;
+  const next = window.prompt('Edit first question (starts a new chat):', first || '');
   if (next == null) return;
   const q = next.trim();
-  if (!q || q === h.question) return;
+  if (!q) return;
   deleteHistory(h.id);
   questionIn.value = q;
   runAsk(q);
@@ -1157,27 +1188,31 @@ function renderHistory() {
   const stack = document.getElementById('askRail');
   const panel = document.getElementById('histPanel');
   const n = history.length;
-  stack.replaceChildren(...(n ? history.slice(0, 5).map(h => el('i', { className: h.data.type })) : [el('span', { className: 'none' })]));
+  stack.replaceChildren(...(n ? history.slice(0, 5).map(h => {
+    const t = lastTurn(h);
+    return el('i', { className: (t && t.data && t.data.type) || 'answered' });
+  }) : [el('span', { className: 'none' })]));
   document.getElementById('askRailCount').textContent = String(n);
   document.getElementById('histTabCount').textContent = String(n);
   document.getElementById('histCount').textContent = n + (n === 1 ? ' conversation' : ' conversations');
   if (!n) {
-    panel.replaceChildren(el('div', { className: 'hist-empty', text: 'No conversations yet. Ask a question and it will appear here with the date.' }));
+    panel.replaceChildren(el('div', { className: 'hist-empty', text: 'No conversations yet. Ask a question and follow-ups stay in one chat. Use + for a new conversation.' }));
     return;
   }
   panel.replaceChildren(...history.map(h => {
-    const edit = el('button', { className: 'edit', text: '✎', attrs: { type: 'button', title: 'Edit & re-ask', 'aria-label': 'Edit question' } });
+    const edit = el('button', { className: 'edit', text: '✎', attrs: { type: 'button', title: 'Edit & re-ask', 'aria-label': 'Edit conversation' } });
     const del = el('button', { className: 'del', text: '×', attrs: { type: 'button', title: 'Delete', 'aria-label': 'Delete conversation' } });
     edit.addEventListener('click', (e) => { e.stopPropagation(); editHistory(h); });
     del.addEventListener('click', (e) => { e.stopPropagation(); deleteHistory(h.id); });
-    const title = shortTitle(h.question, 5);
-    const status = BADGE_TEXT[h.data.type] || 'Saved';
-    const card = el('article', { className: 'hist-item', attrs: { role: 'button', tabindex: '0', 'aria-current': String(h.question === activeQuestion), title: h.question } }, [
+    const turnsN = h.turns.length;
+    const last = lastTurn(h);
+    const status = turnsN + (turnsN === 1 ? ' message' : ' messages');
+    const card = el('article', { className: 'hist-item', attrs: { role: 'button', tabindex: '0', 'aria-current': String(h.id === activeConversationId), title: h.title } }, [
       el('span', { className: 'sheen', attrs: { 'aria-hidden': 'true' } }),
       el('div', { className: 'h-label', text: status }),
       el('div', { className: 'h-actions' }, [edit, del]),
-      el('p', { className: 'h-title', text: title }),
-      el('span', { className: 'h-date', text: fmtWhen(h.at) })
+      el('p', { className: 'h-title', text: h.title || shortTitle((h.turns[0] || {}).question, 5) }),
+      el('span', { className: 'h-date', text: fmtWhen(h.updatedAt || h.at) })
     ]);
     card.addEventListener('click', () => reshow(h));
     card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); reshow(h); } });
@@ -1185,16 +1220,22 @@ function renderHistory() {
   }));
 }
 function reshow(h) {
-  activeQuestion = h.question;
+  activeConversationId = h.id;
   setHistoryOpen(false);
-  if (!h.node || !h.node.isConnected) {
-    const ex = createExchange(h.question);
-    renderAnswer(ex.aiBody, h.data);
-    h.node = ex.wrap;
+  thread.querySelectorAll('.exchange').forEach(n => n.remove());
+  emptyState.hidden = true;
+  chipsBox.hidden = false;
+  let lastWrap = null;
+  (h.turns || []).forEach(t => {
+    const ex = createExchange(t.question);
+    renderAnswer(ex.aiBody, t.data);
+    lastWrap = ex.wrap;
+  });
+  if (lastWrap) {
+    thread.scrollTo({ top: lastWrap.offsetTop - 16, behavior: reduceMotion ? 'auto' : 'smooth' });
+    const ai = lastWrap.querySelector('.msg.ai');
+    if (ai) { ai.classList.remove('flash'); void ai.offsetWidth; ai.classList.add('flash'); }
   }
-  thread.scrollTo({ top: h.node.offsetTop - 16, behavior: reduceMotion ? 'auto' : 'smooth' });
-  const ai = h.node.querySelector('.msg.ai');
-  if (ai) { ai.classList.remove('flash'); void ai.offsetWidth; ai.classList.add('flash'); }
   renderHistory();
 }
 
@@ -1388,8 +1429,7 @@ document.getElementById('modeDot').classList.toggle('demo', MOCK_MODE);
 
 // History paper-tab (Ask pane only — does not change Score grid)
 (function initHistDrawer() {
-  const stored = loadHistoryStore();
-  history = stored.map(h => ({ ...h, node: null }));
+  history = loadHistoryStore();
   renderHistory();
   // Keep original empty-state UI: chips only after a real exchange exists in the thread
   const chips = document.getElementById('chips');
