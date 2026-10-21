@@ -13,8 +13,8 @@ MODEL_PATH = ARTIFACTS / "model.joblib"
 
 load_dotenv(ROOT / ".env", override=True)
 
-ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
-ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-sonnet-4-5")
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 
 # SQLite needs no user/password. Optional override:
 # DATABASE_URL=sqlite:///C:/path/to/leads.db  OR  MGC_LEADS_DB=Backend/data/leads.db

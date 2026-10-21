@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import re
 
-from Backend.app.config import ANTHROPIC_API_KEY, ANTHROPIC_MODEL
+from Backend.app.config import GROQ_API_KEY, GROQ_MODEL
 from Backend.app.pricing.calc import try_price
 from Backend.app.rag.chunks import load_chunks
 from Backend.app.rag.retrieve import retrieve
@@ -180,26 +180,30 @@ def _parse_json(text: str) -> dict | None:
         return None
 
 
-def _claude(system: str, user: str, *, allow_na: bool) -> dict:
-    if not ANTHROPIC_API_KEY:
+def _complete(system: str, user: str, *, allow_na: bool) -> dict:
+    if not GROQ_API_KEY:
         return {
             "type": "answered",
-            "answer": "I'm here. Add a valid ANTHROPIC_API_KEY to chat freely; pricing and transfer-fee questions still work offline.",
+            "answer": "I'm here. Add a valid GROQ_API_KEY to chat freely; pricing and transfer-fee questions still work offline.",
             "calculation": None,
             "total": None,
             "sources": [],
             "conflict": None,
         }
-    import anthropic
+    from groq import Groq
 
     try:
-        client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
-        msg = client.messages.create(
-            model=ANTHROPIC_MODEL,
-            max_tokens=600,
+        client = Groq(api_key=GROQ_API_KEY)
+        msg = client.chat.completions.create(
+            model=GROQ_MODEL,
+            max_completion_tokens=2048,
             temperature=0.4,
-            system=system,
-            messages=[{"role": "user", "content": user}],
+            reasoning_effort="low",
+            response_format={"type": "json_object"},
+            messages=[
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
         )
     except Exception:
         return {
@@ -210,7 +214,7 @@ def _claude(system: str, user: str, *, allow_na: bool) -> dict:
             "sources": [],
             "conflict": None,
         }
-    text = "".join(b.text for b in msg.content if getattr(b, "type", None) == "text")
+    text = (msg.choices[0].message.content or "") if msg.choices else ""
     data = _parse_json(text)
     if not data:
         return {
@@ -234,17 +238,17 @@ def _fmt_chunks(chunks: list[dict]) -> str:
     return "\n".join(f"---\n[{c['document']} :: {c['section']}]\n{c['text']}\n---" for c in chunks)
 
 
-def _claude_docs(question: str, chunks: list[dict]) -> dict:
-    return _claude(
+def _llm_docs(question: str, chunks: list[dict]) -> dict:
+    return _complete(
         DOC_SYSTEM,
         f"QUESTION: {question}\n\nDOC_INDEX:\n{_doc_index()}\n\nCONTEXT:\n{_fmt_chunks(chunks)}",
         allow_na=True,
     )
 
 
-def _claude_chat(question: str, chunks: list[dict] | None = None) -> dict:
+def _llm_chat(question: str, chunks: list[dict] | None = None) -> dict:
     chunks = chunks if chunks is not None else retrieve(question, k=6)
-    return _claude(
+    return _complete(
         CHAT_SYSTEM,
         f"Staff message: {question}\n\nDOC_INDEX:\n{_doc_index()}\n\nCONTEXT:\n{_fmt_chunks(chunks)}\n\nReply as JSON after analysing the message against the data above.",
         allow_na=False,
@@ -260,7 +264,7 @@ def ask(question: str) -> dict:
     chunks = retrieve(q, k=8)
 
     if not _is_doc_question(q):
-        return _claude_chat(q, chunks)
+        return _llm_chat(q, chunks)
 
     if _is_transfer_fee(q):
         return TRANSFER_CONFLICT
@@ -274,6 +278,6 @@ def ask(question: str) -> dict:
         return priced
 
     if not chunks:
-        return _claude_chat(q, [])
+        return _llm_chat(q, [])
 
-    return _claude_docs(q, chunks)
+    return _llm_docs(q, chunks)

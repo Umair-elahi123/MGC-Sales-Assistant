@@ -23,7 +23,7 @@ python -m venv .venv
 
 pip install -r requirements.txt
 cp .env.example .env          # Windows: copy .env.example .env
-# put ANTHROPIC_API_KEY in .env
+# put GROQ_API_KEY in .env
 
 python -m Backend.app.ml.train
 python -m Backend.sql.load_db
@@ -40,7 +40,7 @@ Open **http://127.0.0.1:8000**
 
 SQLite file: `Backend/data/leads.db` (built from `leads.csv`). **No DB username/password.** Optional override: `MGC_LEADS_DB=Backend/data/leads.db`.
 
-Without `ANTHROPIC_API_KEY`, pricing / transfer-fee / yield / anchor routes still work offline; free-form doc questions need the key.
+Without `GROQ_API_KEY`, pricing / transfer-fee / yield / anchor routes still work offline; free-form doc questions need the key.
 
 ---
 
@@ -104,7 +104,7 @@ If something fails locally: usually missing `.env` key, or forgot train/load fro
 | Piece | Where |
 |--------|--------|
 | UI | `Frontend/index.html` at `/` |
-| Ask | `POST /api/ask` → pricing engine **or** Claude |
+| Ask | `POST /api/ask` → pricing engine **or** Groq |
 | Score | `POST /api/score` → sklearn pipeline |
 | Docs | `Backend/docs/*.md` chunked by `##` |
 | SQL | `Backend/sql/schema.sql`, `queries.sql` |
@@ -127,4 +127,4 @@ Corner + Margalla floor 15 uses **2-Bed Standard Block B** base + stacked premiu
 ### Deploy (optional)
 
 Railway hosts UI + API: **https://mgc-sales-assistant-production.up.railway.app**  
-Set `ANTHROPIC_API_KEY` (optional `ANTHROPIC_MODEL=claude-sonnet-4-5`).
+Set `GROQ_API_KEY` (optional `GROQ_MODEL=openai/gpt-oss-120b`).
