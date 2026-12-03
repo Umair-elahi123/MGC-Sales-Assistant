@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import utils.session
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
