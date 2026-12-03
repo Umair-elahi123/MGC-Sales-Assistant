@@ -1,15 +1,20 @@
 # MGC Sales Assistant
 
-Take-home for MGC Developments: document Q&A grounded in Aurora Heights docs, SQL on messy leads, conversion scoring, one web page.
+Internal sales helper for MGC Aurora Heights. One page covers three jobs:
 
-**Live demo:** [https://mgc-sales-assistant-production.up.railway.app](https://mgc-sales-assistant-production.up.railway.app)  
-**Repo:** [https://github.com/Umair-elahi123/MGC-Sales-Assistant](https://github.com/Umair-elahi123/MGC-Sales-Assistant)
+1. Ask grounded questions from the brochure, price list, and booking FAQ  
+2. Score a lead with a simple conversion model  
+3. Keep pricing math in Python so the model never invents totals  
+
+Built as the MGC Developments take-home.
+
+**Repo:** https://github.com/Umair-elahi123/MGC-Sales-Assistant
 
 ---
 
-## How to run it
+## Run locally
 
-From the **repo root** (so `Backend` imports resolve):
+From the repo root:
 
 ```bash
 cd MGC-Sales-Assistant
@@ -22,109 +27,97 @@ python -m venv .venv
 # source .venv/bin/activate
 
 pip install -r requirements.txt
-cp .env.example .env          # Windows: copy .env.example .env
-# put GROQ_API_KEY in .env
+cp .env.example .env
+# add GROQ_API_KEY=... to .env
 
 python -m Backend.app.ml.train
 python -m Backend.sql.load_db
 uvicorn Backend.app.main:app --reload
 ```
 
-Open **http://127.0.0.1:8000**
+Open http://127.0.0.1:8000
 
-| Check | How |
-|--------|-----|
+Useful checks:
+
+| What | Command / route |
+|------|-----------------|
 | Health | `GET /api/health` |
-| Rebuild DB | `python -m Backend.sql.load_db` |
-| Run SQL queries | `python -m Backend.sql.run_queries` |
+| Rebuild SQLite | `python -m Backend.sql.load_db` |
+| SQL answers | `python -m Backend.sql.run_queries` |
 
-SQLite file: `Backend/data/leads.db` (built from `leads.csv`). **No DB username/password.** Optional override: `MGC_LEADS_DB=Backend/data/leads.db`.
+The database is a local SQLite file at `Backend/data/leads.db`. No username or password. You can override the path with `MGC_LEADS_DB` if needed.
 
-Without `GROQ_API_KEY`, pricing / transfer-fee / yield / anchor routes still work offline; free-form doc questions need the key.
-
----
-
-## Part 3 decisions (ML)
-
-### What I dropped / cleaned
-
-| Decision | Why |
-|----------|-----|
-| **Dropped** `token_amount_received_pkr` | Leakage — money already taken predicts conversion unfairly |
-| **Dropped** `crm_record_hash`, `lead_id` | IDs, not predictive features |
-| **Normalized** `city` | Messy spellings (`ISB`, `Rwp`, `khi`, …) → canonical names before training |
-| **Imputed** missing cats / nums | Most-frequent (cats), median (nums) inside the sklearn pipeline |
-
-### Features used
-
-`source`, normalized city, `area`, `property_type`, `budget_pkr_lac`, `bedrooms`, `first_response_minutes`, `calls_made`, `whatsapp_replies`, `site_visits`, `agent_experience_years`, overseas / referred / financing flags.
-
-### Time split (not random)
-
-Sort by `created_at`, train on older **80%**, test on newer **20%**.
-
-Sales ranking is always forward-looking. A random split would let the model “see” patterns from the same period as the test set; time split matches how the team would actually use scores on new leads.
-
-### Model
-
-`LogisticRegression` (balanced) + one-hot / median impute. No hyperparameter tuning — baseline only.
-
-### Metric vs no-skill + top 100
-
-After `python -m Backend.app.ml.train` (writes `Backend/artifacts/metrics.json`):
-
-| | |
-|--|--|
-| **ROC-AUC** | **0.84** |
-| **No-skill baseline** | **0.5** (random ranking) |
-| **Test base rate** | ~7.9% convert |
-| **Business number** | If sales can only call the **top 100** scored test leads → **47** convert |
-
-Re-run train after changing features; first Railway boot also trains on deploy.
+Free-form document chat needs `GROQ_API_KEY`. Pricing, transfer-fee conflict, yield, and anchor answers still work without it.
 
 ---
 
-## Anything broken or unfinished
+## What the app does
 
-Be honest for reviewers:
+| Piece | Behavior |
+|-------|----------|
+| Ask | `POST /api/ask` — deterministic pricing first, otherwise Groq over retrieved doc chunks |
+| Score | `POST /api/score` — sklearn logistic regression on CRM-style fields |
+| Docs | `Backend/docs/*.md`, split on `##` headings |
+| SQL | `Backend/sql/schema.sql` + `queries.sql` |
 
-- **Keyword retrieve only** — fine for three short docs; no embeddings / vector DB.
-- **Score form is thin** — UI maps a few fields into the CRM model; missing columns (e.g. area) are filled with train medians/modes, so UI scores are a guide, not a full CRM replay.
-- **Artifacts / DB not committed** — `*.joblib`, `leads.db` are gitignored; you must run `train` + `load_db` (or use the live Railway deploy which does that on start).
-- **No auth, no tests suite, no CI** — out of brief scope (they said not looking at auth / coverage / deploy polish).
-- **History is browser-local** (`localStorage`) — not shared across machines.
-- **Deployment is bonus** — brief said no points for deploy; live URL is optional convenience.
+Money never goes through the LLM. `Backend/app/pricing/calc.py` owns the arithmetic. The Margalla-facing corner floor-15 example matches the price-list walkthrough: 2-Bed Standard Block B base plus stacked premiums.
 
-If something fails locally: usually missing `.env` key, or forgot train/load from repo root.
-
----
-
-## Architecture (short)
-
-| Piece | Where |
-|--------|--------|
-| UI | `Frontend/index.html` at `/` |
-| Ask | `POST /api/ask` → pricing engine **or** Groq |
-| Score | `POST /api/score` → sklearn pipeline |
-| Docs | `Backend/docs/*.md` chunked by `##` |
-| SQL | `Backend/sql/schema.sql`, `queries.sql` |
-
-Arithmetic never goes through the LLM — `Backend/app/pricing/calc.py` owns money.  
-Corner + Margalla floor 15 uses **2-Bed Standard Block B** base + stacked premiums (+13%), matching the price-list example.
-
-### Hard cases
+Hard cases:
 
 - Transfer fee → `conflict` (2% vs 2.5%)
 - Rental yield → `not_available`
-- Anchor tenant → answered: not confirmed
-- Pricing → Python `calculation` + `total`
+- Anchor tenant → not confirmed
+- Pricing questions → `calculation` + `total`
 
-### Part 2 — SQL notes
+---
 
-- One `leads` table; `UNIQUE(crm_record_hash)` to prevent future double entry
-- Query 2 keeps non-`-B` `lead_id` as canonical (then earliest `created_at`); loaded DB keeps historical dupes so the query can demonstrate them
+## ML choices
 
-### Deploy (optional)
+### Dropped / cleaned
 
-Railway hosts UI + API: **https://mgc-sales-assistant-production.up.railway.app**  
-Set `GROQ_API_KEY` (optional `GROQ_MODEL=openai/gpt-oss-120b`).
+| Choice | Why |
+|--------|-----|
+| Dropped `token_amount_received_pkr` | Leakage — money already taken makes conversion look too easy |
+| Dropped `crm_record_hash`, `lead_id` | Identifiers, not signals |
+| Normalized `city` | Messy values like `ISB`, `Rwp`, `khi` → clean names |
+| Imputed missing values | Most-frequent for categories, median for numbers, inside the pipeline |
+
+### Features
+
+`source`, normalized city, `area`, `property_type`, `budget_pkr_lac`, `bedrooms`, `first_response_minutes`, `calls_made`, `whatsapp_replies`, `site_visits`, `agent_experience_years`, plus overseas / referred / financing flags.
+
+### Split
+
+Sorted by `created_at`, older 80% for train, newer 20% for test. Sales scoring is forward-looking, so a random split would cheat.
+
+### Model and result
+
+Balanced `LogisticRegression` with one-hot encoding and median imputation. No tuning — baseline only.
+
+After `python -m Backend.app.ml.train`:
+
+| Metric | Value |
+|--------|-------|
+| ROC-AUC | 0.84 |
+| No-skill baseline | 0.5 |
+| Test convert rate | ~7.9% |
+| Top 100 scored test leads | 47 convert |
+
+---
+
+## Honest gaps
+
+- Retrieval is keyword-based. Fine for three short docs; no embeddings.
+- The score form only exposes a few fields. Missing ones fall back to train medians/modes.
+- Model artifacts and `leads.db` are gitignored. You need `train` + `load_db` before scoring works.
+- No auth, tests, or CI — outside the brief.
+- Ask history lives in browser `localStorage`.
+- Live hosting is optional. Redeploy when your Railway workspace is ready and set `GROQ_API_KEY` (optional `GROQ_MODEL=openai/gpt-oss-120b`).
+
+---
+
+## SQL notes
+
+- One `leads` table with `UNIQUE(crm_record_hash)` to stop future double entry
+- Query 2 treats non-`-B` `lead_id` as canonical, then earliest `created_at`
+- The loaded DB keeps historical duplicates so that query can still show them
